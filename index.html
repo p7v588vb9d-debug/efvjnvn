@@ -1538,8 +1538,8 @@
       setupLoop();
       updateBannerWidths();
       applyHardcodedImages();
-      // รูปในหน้า "ข้อมูลบัตร" ใช้ id-front
-      currentIdInfo.photo = HARDCODED_IMAGES.front;
+      // ✅ หน้า "ข้อมูลบัตร" ใช้ avatar
+      currentIdInfo.photo = HARDCODED_IMAGES.avatar;
       renderViewMode();
       setTimeout(() => { jumpTo(1); startAutoSlide(); }, 200);
       window.addEventListener('resize', () => {
@@ -1690,6 +1690,7 @@
       setOcrRaw('');
 
       try {
+        // ✅ OCR อ่านจากรูปบัตรหน้าเสมอ
         const imgSrc = HARDCODED_IMAGES.front;
         const { data } = await Tesseract.recognize(imgSrc, 'tha+eng', {
           logger: (m) => {
@@ -1703,7 +1704,8 @@
         setOcrRaw(raw || '(อ่านข้อความไม่ได้)');
 
         const parsed = parseIdCardText(raw);
-        currentIdInfo = { ...currentIdInfo, ...parsed, photo: HARDCODED_IMAGES.front };
+        // ✅ หลัง OCR ให้ photo ยังเป็น avatar
+        currentIdInfo = { ...currentIdInfo, ...parsed, photo: HARDCODED_IMAGES.avatar };
         renderViewMode();
         setOcrStatus('อ่านข้อมูลเสร็จแล้ว — ตรวจสอบและแก้ไขได้หากไม่ถูกต้อง');
       } catch (err) {
@@ -1745,7 +1747,8 @@
         birthDate:  document.getElementById('editBirthDate').value.trim(),
         issueDate:  document.getElementById('editIssueDate').value.trim(),
         expiryDate: document.getElementById('editExpiryDate').value.trim(),
-        photo:      HARDCODED_IMAGES.front
+        // ✅ หลังแก้ไข ให้ photo ยังเป็น avatar
+        photo:      HARDCODED_IMAGES.avatar
       };
       isIdInfoConfirmed = true;
       document.getElementById('ocrHeader').classList.add('hidden');
@@ -2003,8 +2006,9 @@
       }
       const ph = modal.querySelector('[data-svc-photo]');
       if (ph) {
-        if (saved.photo && saved.photo.length > 2) {
-          ph.style.backgroundImage = 'url("' + saved.photo + '")';
+        // ✅ หน้า ตรวจสอบคำขอ / รับรองเอกสาร / แจ้งย้ายที่อยู่ ใช้ avatar
+        if (HARDCODED_IMAGES.avatar) {
+          ph.style.backgroundImage = 'url("' + HARDCODED_IMAGES.avatar + '")';
           ph.innerHTML = '';
         } else {
           ph.style.backgroundImage = '';
