@@ -1179,7 +1179,6 @@
     </div>
     <div class="id-info-content">
 
-      <!-- ส่วนหัว OCR (จะถูกซ่อนหลังยืนยัน/แก้ไขเสร็จ) -->
       <div id="ocrHeader">
         <div class="ocr-bar">
           <button class="ocr-btn ocr-btn-primary" id="btnOcr" onclick="runOcrFromIdCard()">
@@ -1197,7 +1196,6 @@
         <div class="ocr-raw" id="ocrRaw"></div>
       </div>
 
-      <!-- โหมดดู -->
       <div id="idInfoViewMode" style="width:100%; display:flex; flex-direction:column; align-items:center;">
         <div class="id-info-view-photo" id="viewPhotoWrapper">
           <img id="viewPhoto" src="" alt="View Photo" style="display:none;">
@@ -1235,7 +1233,6 @@
         <div class="ocr-edit-hint" id="ocrEditHint">กดปุ่มดินสอเพื่อแก้ไขข้อความ</div>
       </div>
 
-      <!-- โหมดแก้ไข -->
       <div id="idInfoEditMode" style="width:100%; display:none; flex-direction:column; align-items:center;">
         <div class="id-info-field">
           <label class="id-info-label">เลขประจำตัวประชาชน</label>
@@ -1362,18 +1359,18 @@
       window.addEventListener('orientationchange', () => setTimeout(apply, 120));
     })();
 
-    /* ===== path รูปทั้งหมดอยู่ระดับเดียวกับ index.html ===== */
+    /* ===== path รูปทั้งหมดอยู่ในโฟลเดอร์ images/ ===== */
     const HARDCODED_IMAGES = {
-      avatar:  'logo.png',
-      front:   'id-front.jpg',
-      back:    'id-back.jpg',
-      banner1: 'banner1.jpg',
-      banner2: 'banner2.jpg',
-      ann1:    'ann1.jpg',
-      ann2:    'ann2.jpg',
-      ann3:    'ann3.jpg',
-      ann4:    'ann4.jpg',
-      ann5:    'ann5.jpg'
+      avatar:  'images/avatar.jpg',
+      front:   'images/id-front.jpg',
+      back:    'images/id-back.jpg',
+      banner1: 'images/banner1.jpg',
+      banner2: 'images/banner2.jpg',
+      ann1:    'images/ann1.jpg',
+      ann2:    'images/ann2.jpg',
+      ann3:    'images/ann3.jpg',
+      ann4:    'images/ann4.jpg',
+      ann5:    'images/ann5.jpg'
     };
 
     const HARDCODED_ID_INFO = {
@@ -1388,7 +1385,7 @@
     };
 
     let currentIdInfo = { ...HARDCODED_ID_INFO };
-    let isIdInfoConfirmed = false; // false = ยังไม่ยืนยัน → แสดงหัว OCR
+    let isIdInfoConfirmed = false;
 
     let autoSlideInterval;
     let userTouching = false;
@@ -1541,8 +1538,8 @@
       setupLoop();
       updateBannerWidths();
       applyHardcodedImages();
-      // รูปในหน้า "ข้อมูลบัตร" ใช้ avatar
-      currentIdInfo.photo = HARDCODED_IMAGES.avatar;
+      // รูปในหน้า "ข้อมูลบัตร" ใช้ id-front
+      currentIdInfo.photo = HARDCODED_IMAGES.front;
       renderViewMode();
       setTimeout(() => { jumpTo(1); startAutoSlide(); }, 200);
       window.addEventListener('resize', () => {
@@ -1572,7 +1569,6 @@
       setChromeColor('#303790');
       document.getElementById('idInfoEditMode').style.display = 'none';
       document.getElementById('idInfoViewMode').style.display = 'flex';
-      // ถ้ายังไม่ยืนยัน → แสดงหัว OCR
       document.getElementById('ocrHeader').classList.toggle('hidden', isIdInfoConfirmed);
       document.getElementById('ocrEditHint').classList.toggle('hidden', isIdInfoConfirmed);
       renderViewMode();
@@ -1707,7 +1703,7 @@
         setOcrRaw(raw || '(อ่านข้อความไม่ได้)');
 
         const parsed = parseIdCardText(raw);
-        currentIdInfo = { ...currentIdInfo, ...parsed, photo: HARDCODED_IMAGES.avatar };
+        currentIdInfo = { ...currentIdInfo, ...parsed, photo: HARDCODED_IMAGES.front };
         renderViewMode();
         setOcrStatus('อ่านข้อมูลเสร็จแล้ว — ตรวจสอบและแก้ไขได้หากไม่ถูกต้อง');
       } catch (err) {
@@ -1749,9 +1745,8 @@
         birthDate:  document.getElementById('editBirthDate').value.trim(),
         issueDate:  document.getElementById('editIssueDate').value.trim(),
         expiryDate: document.getElementById('editExpiryDate').value.trim(),
-        photo:      HARDCODED_IMAGES.avatar
+        photo:      HARDCODED_IMAGES.front
       };
-      // ยืนยันแล้ว → ซ่อนหัว OCR
       isIdInfoConfirmed = true;
       document.getElementById('ocrHeader').classList.add('hidden');
       document.getElementById('ocrEditHint').classList.add('hidden');
