@@ -15,6 +15,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=LINE+Seed+Sans+TH:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- OCR: Tesseract.js -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script>
     (function markHomeScreenApp() {
       const standalone = window.navigator.standalone === true ||
@@ -590,6 +592,36 @@
     .id-info-view-details-box .id-info-view-value { font-size: 15px; color: #222; line-height: 1.5; }
     .id-info-view-details-box .id-info-view-row { display: flex; gap: 16px; width: 100%; }
     .id-info-view-details-box .id-info-view-row .id-info-view-field { flex: 1; }
+
+    /* ===== OCR ===== */
+    .ocr-bar {
+      width: 100%; display: flex; gap: 10px; margin-bottom: 14px;
+    }
+    .ocr-btn {
+      flex: 1; padding: 12px 14px; border-radius: 30px; font-family: inherit;
+      font-size: 14px; font-weight: 600; cursor: pointer; border: none;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .ocr-btn-primary { background: #303790; color: #fff; }
+    .ocr-btn-primary:disabled { background: #b9bbd6; cursor: not-allowed; }
+    .ocr-btn-ghost { background: #eef1f5; color: #303790; flex: 0 0 auto; padding: 12px 16px; }
+    .ocr-status {
+      width: 100%; background: #fff6e3; border-radius: 8px; padding: 10px 12px;
+      font-size: 13px; color: #7a5b12; margin-bottom: 14px; display: none;
+      align-items: center; gap: 8px;
+    }
+    .ocr-status.show { display: flex; }
+    .ocr-status.error { background: #ffebee; color: #b71c1c; }
+    .ocr-raw {
+      width: 100%; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;
+      padding: 10px 12px; font-size: 12px; color: #475569; white-space: pre-wrap;
+      max-height: 140px; overflow-y: auto; margin-bottom: 14px; display: none;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+    }
+    .ocr-raw.show { display: block; }
+    .ocr-edit-hint {
+      width: 100%; font-size: 12px; color: #888; text-align: center; margin: 10px 0 4px;
+    }
   </style>
 </head>
 <body>
@@ -1134,6 +1166,23 @@
       <div class="id-info-title">ข้อมูลบัตร</div>
     </div>
     <div class="id-info-content">
+
+      <!-- ปุ่ม OCR -->
+      <div class="ocr-bar">
+        <button class="ocr-btn ocr-btn-primary" id="btnOcr" onclick="runOcrFromIdCard()">
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span id="btnOcrLabel">อ่านข้อมูลจากรูปบัตร</span>
+        </button>
+        <button class="ocr-btn ocr-btn-ghost" id="btnOcrEdit" onclick="toggleOcrEditMode()" title="แก้ไขข้อมูล">
+          <i class="fa-solid fa-pen"></i>
+        </button>
+      </div>
+      <div class="ocr-status" id="ocrStatus">
+        <i class="fa-solid fa-circle-info"></i>
+        <span id="ocrStatusText">พร้อมอ่านข้อมูล</span>
+      </div>
+      <div class="ocr-raw" id="ocrRaw"></div>
+
       <div id="idInfoViewMode" style="width:100%; display:flex; flex-direction:column; align-items:center;">
         <div class="id-info-view-photo" id="viewPhotoWrapper">
           <img id="viewPhoto" src="" alt="View Photo" style="display:none;">
@@ -1168,7 +1217,49 @@
             </div>
           </div>
         </div>
+        <div class="ocr-edit-hint">กดปุ่มดินสอเพื่อแก้ไขข้อความที่อ่านได้</div>
       </div>
+
+      <!-- โหมดแก้ไข -->
+      <div id="idInfoEditMode" style="width:100%; display:none; flex-direction:column; align-items:center;">
+        <div class="id-info-field" style="width:100%;">
+          <label class="id-info-label">เลขประจำตัวประชาชน</label>
+          <input type="text" class="id-info-input" id="editCitizenId" placeholder="1-0000-00000-00-0" maxlength="17" style="text-align:center; font-size:18px; font-weight:600;">
+        </div>
+        <div class="id-info-field" style="width:100%;">
+          <label class="id-info-label">ชื่อ-นามสกุล (ไทย)</label>
+          <input type="text" class="id-info-input" id="editNameTh" placeholder="ชื่อ นามสกุล">
+        </div>
+        <div class="id-info-field" style="width:100%;">
+          <label class="id-info-label">ชื่อ-นามสกุล (อังกฤษ)</label>
+          <input type="text" class="id-info-input" id="editNameEn" placeholder="Firstname Lastname">
+        </div>
+        <div class="id-info-field" style="width:100%;">
+          <label class="id-info-label">ที่อยู่</label>
+          <textarea class="id-info-input" id="editAddress" rows="2" style="resize:none;"></textarea>
+        </div>
+        <div class="id-info-row" style="width:100%;">
+          <div class="id-info-field" style="flex:1;">
+            <label class="id-info-label">เกิดวันที่</label>
+            <input type="text" class="id-info-input" id="editBirthDate" placeholder="วว.ดด.ปปปป">
+          </div>
+        </div>
+        <div class="id-info-row" style="width:100%;">
+          <div class="id-info-field" style="flex:1;">
+            <label class="id-info-label">วันที่ออกบัตร</label>
+            <input type="text" class="id-info-input" id="editIssueDate" placeholder="วว.ดด.ปปปป">
+          </div>
+          <div class="id-info-field" style="flex:1;">
+            <label class="id-info-label">วันบัตรหมดอายุ</label>
+            <input type="text" class="id-info-input" id="editExpiryDate" placeholder="วว.ดด.ปปปป">
+          </div>
+        </div>
+        <div class="id-info-actions" style="width:100%;">
+          <button class="id-info-btn id-info-btn-primary" onclick="saveOcrEdit()">บันทึก</button>
+          <button class="id-info-btn" style="background:#eef1f5;color:#303790;" onclick="toggleOcrEditMode()">ยกเลิก</button>
+        </div>
+      </div>
+
     </div>
   </div>
 
@@ -1258,7 +1349,6 @@
 
     /* =====================================================
        ข้อมูลรูปภาพและข้อมูลบัตร (ฝังในโค้ดเท่านั้น)
-       แก้ path ให้ตรงกับไฟล์จริงในโฟลเดอร์ images/
        ===================================================== */
     const HARDCODED_IMAGES = {
       avatar:  'images/avatar.jpg',
@@ -1273,16 +1363,20 @@
       ann5:    'images/ann5.jpg'
     };
 
+    // ค่าเริ่มต้น (จะถูกแทนที่ด้วยผล OCR ถ้ารัน OCR สำเร็จ)
     const HARDCODED_ID_INFO = {
-      citizenId:  '1-0000-00000-00-0',
-      nameTh:     'ชื่อ นามสกุล',
-      nameEn:     'Firstname Lastname',
-      address:    'บ้านเลขที่, หมู่, ตำบล, อำเภอ, จังหวัด',
-      birthDate:  '01/01/2530',
-      issueDate:  '01/01/2565',
-      expiryDate: '01/01/2573',
-      photo:      'images/id-photo.jpg'
+      citizenId:  '',
+      nameTh:     '',
+      nameEn:     '',
+      address:    '',
+      birthDate:  '',
+      issueDate:  '',
+      expiryDate: '',
+      photo:      ''
     };
+
+    // ข้อมูลที่แสดงอยู่ปัจจุบัน (แก้ได้ผ่านโหมดแก้ไข)
+    let currentIdInfo = { ...HARDCODED_ID_INFO };
 
     let autoSlideInterval;
     let userTouching = false;
@@ -1393,30 +1487,23 @@
     let isUnlocked = false;
     let hasFrontImage = false;
     let hasBackImage = false;
-    let isIdInfoConfirmed = true; // ใช้ข้อมูลจากโค้ดเท่านั้น
 
     function applyHardcodedImages() {
-      // อวาตาร์
       document.getElementById('avatarImg').style.backgroundImage =
         "url('" + HARDCODED_IMAGES.avatar + "')";
 
-      // บัตรด้านหน้า
       const front = document.getElementById('idFrontImg');
       front.src = HARDCODED_IMAGES.front;
       front.style.display = 'block';
       hasFrontImage = true;
 
-      // บัตรด้านหลัง
       const back = document.getElementById('idBackImg');
       back.src = HARDCODED_IMAGES.back;
       back.style.display = 'block';
       hasBackImage = true;
 
-      // แบนเนอร์
       setSlotImage('banner1', HARDCODED_IMAGES.banner1);
       setSlotImage('banner2', HARDCODED_IMAGES.banner2);
-
-      // ประกาศ
       setSlotImage('ann1', HARDCODED_IMAGES.ann1);
       setSlotImage('ann2', HARDCODED_IMAGES.ann2);
       setSlotImage('ann3', HARDCODED_IMAGES.ann3);
@@ -1442,6 +1529,9 @@
       setupLoop();
       updateBannerWidths();
       applyHardcodedImages();
+      // ใช้รูปบัตรด้านหน้าเป็นรูปในหน้า "ข้อมูลบัตร" ด้วย
+      currentIdInfo.photo = HARDCODED_IMAGES.front;
+      renderViewMode();
       setTimeout(() => { jumpTo(1); startAutoSlide(); }, 200);
       window.addEventListener('resize', () => {
         updateBannerWidths();
@@ -1468,6 +1558,8 @@
     function openIdInfoModal() {
       document.getElementById('idInfoModal').classList.add('active');
       setChromeColor('#303790');
+      document.getElementById('idInfoEditMode').style.display = 'none';
+      document.getElementById('idInfoViewMode').style.display = 'flex';
       renderViewMode();
     }
 
@@ -1476,18 +1568,18 @@
       setChromeColor(document.querySelector('.main-scroll-area').style.display === 'none' ? '#f4f5f9' : '#303790');
     }
 
-    function getSavedIdInfo() {
-      return HARDCODED_ID_INFO;
-    }
-
     function renderViewMode() {
-      const saved = HARDCODED_ID_INFO;
+      const saved = currentIdInfo;
       const photo = document.getElementById('viewPhoto');
       const photoPlaceholder = document.getElementById('viewPhotoPlaceholder');
       if (saved.photo) {
         photo.src = saved.photo;
         photo.style.display = 'block';
         photoPlaceholder.style.display = 'none';
+        photo.onerror = () => {
+          photo.style.display = 'none';
+          photoPlaceholder.style.display = 'flex';
+        };
       } else {
         photo.style.display = 'none';
         photoPlaceholder.style.display = 'flex';
@@ -1500,6 +1592,164 @@
       document.getElementById('viewBirthDate').textContent = saved.birthDate || '-';
       document.getElementById('viewIssueDate').textContent = saved.issueDate || '-';
       document.getElementById('viewExpiryDate').textContent = saved.expiryDate || '-';
+    }
+
+    /* ===== OCR ===== */
+    function setOcrStatus(text, isError) {
+      const box = document.getElementById('ocrStatus');
+      const span = document.getElementById('ocrStatusText');
+      box.classList.add('show');
+      box.classList.toggle('error', !!isError);
+      span.textContent = text;
+    }
+    function setOcrRaw(text) {
+      const box = document.getElementById('ocrRaw');
+      if (text) {
+        box.textContent = text;
+        box.classList.add('show');
+      } else {
+        box.classList.remove('show');
+      }
+    }
+
+    function parseIdCardText(raw) {
+      const text = (raw || '').replace(/\r/g, '');
+      const flat = text.replace(/\s+/g, ' ');
+
+      // เลขบัตร 13 หลัก (อาจมีขีดคั่น)
+      let citizenId = '';
+      const idMatch = flat.match(/(\d[\d\-\s]{10,20}\d)/);
+      if (idMatch) {
+        const digits = idMatch[1].replace(/\D/g, '');
+        if (digits.length >= 13) {
+          const d = digits.slice(0, 13);
+          citizenId = `${d[0]}-${d.slice(1,5)}-${d.slice(5,10)}-${d.slice(10,12)}-${d[12]}`;
+        }
+      }
+
+      // คำนำหน้า + ชื่อ (บรรทัดที่มี นาย/นาง/นางสาว)
+      let nameTh = '';
+      const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      for (const line of lines) {
+        if (/(นาย|นางสาว|นาง|เด็กชาย|เด็กหญิง|ด\.ช\.|ด\.ญ\.)/.test(line)) {
+          nameTh = line.replace(/\s+/g, ' ').trim();
+          break;
+        }
+      }
+      // ชื่ออังกฤษ (บรรทัดที่มี Mr./Mrs./Miss หรือตัวอักษรอังกฤษต่อกัน)
+      let nameEn = '';
+      for (const line of lines) {
+        if (/(Mr\.|Mrs\.|Miss|Master)/i.test(line)) {
+          nameEn = line.replace(/\s+/g, ' ').trim();
+          break;
+        }
+      }
+      if (!nameEn) {
+        for (const line of lines) {
+          if (/^[A-Za-z\.\s]{4,}$/.test(line) && !/^(THAILAND|DATE|OF|BIRTH)/i.test(line)) {
+            nameEn = line.trim();
+            break;
+          }
+        }
+      }
+
+      // ที่อยู่ (บรรทัดที่มี หมู่/ตำบล/อำเภอ/จังหวัด หรือบ้านเลขที่)
+      let address = '';
+      const addrLines = lines.filter(l =>
+        /(หมู่|ต\.|ตําบล|ตำบล|อ\.|อําเภอ|อำเภอ|จ\.|จังหวัด|บ้าน|เลขที่|ซอย|ถนน)/.test(l)
+      );
+      if (addrLines.length) address = addrLines.join(' ').replace(/\s+/g, ' ').trim();
+
+      // วันที่ (วว/ดด/ปปปป หรือ วว.ดด.ปปปป)
+      const dateRe = /(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{2,4})/g;
+      const dates = [];
+      let m;
+      while ((m = dateRe.exec(flat)) !== null) {
+        let [_, d, mo, y] = m;
+        if (y.length === 2) y = (parseInt(y, 10) > 50 ? '25' : '25') + y; // เดา พ.ศ. 25xx
+        dates.push(`${d.padStart(2,'0')}/${mo.padStart(2,'0')}/${y}`);
+      }
+      const birthDate  = dates[0] || '';
+      const issueDate  = dates[1] || '';
+      const expiryDate = dates[2] || '';
+
+      return { citizenId, nameTh, nameEn, address, birthDate, issueDate, expiryDate };
+    }
+
+    async function runOcrFromIdCard() {
+      const btn = document.getElementById('btnOcr');
+      const label = document.getElementById('btnOcrLabel');
+      if (typeof Tesseract === 'undefined') {
+        setOcrStatus('ไม่สามารถโหลด Tesseract.js ได้ (ตรวจสอบอินเทอร์เน็ต)', true);
+        return;
+      }
+      btn.disabled = true;
+      label.textContent = 'กำลังอ่านข้อมูล...';
+      setOcrStatus('กำลังประมวลผลรูปบัตร (อาจใช้เวลา 2-5 วินาที)...');
+      setOcrRaw('');
+
+      try {
+        const imgSrc = HARDCODED_IMAGES.front;
+        const { data } = await Tesseract.recognize(imgSrc, 'tha+eng', {
+          logger: (m) => {
+            if (m.status === 'recognizing text') {
+              const pct = Math.round((m.progress || 0) * 100);
+              setOcrStatus(`กำลังอ่านข้อความ... ${pct}%`);
+            }
+          }
+        });
+        const raw = (data && data.text) ? data.text.trim() : '';
+        setOcrRaw(raw || '(อ่านข้อความไม่ได้)');
+
+        const parsed = parseIdCardText(raw);
+        currentIdInfo = { ...currentIdInfo, ...parsed, photo: HARDCODED_IMAGES.front };
+        renderViewMode();
+
+        setOcrStatus('อ่านข้อมูลเสร็จแล้ว — ตรวจสอบและแก้ไขได้หากไม่ถูกต้อง');
+      } catch (err) {
+        console.error(err);
+        setOcrStatus('อ่านข้อมูลไม่สำเร็จ: ' + (err && err.message ? err.message : 'unknown'), true);
+      } finally {
+        btn.disabled = false;
+        label.textContent = 'อ่านข้อมูลจากรูปบัตร';
+      }
+    }
+
+    function toggleOcrEditMode() {
+      const view = document.getElementById('idInfoViewMode');
+      const edit = document.getElementById('idInfoEditMode');
+      const isView = view.style.display !== 'none';
+      if (isView) {
+        document.getElementById('editCitizenId').value  = currentIdInfo.citizenId  || '';
+        document.getElementById('editNameTh').value     = currentIdInfo.nameTh     || '';
+        document.getElementById('editNameEn').value     = currentIdInfo.nameEn     || '';
+        document.getElementById('editAddress').value    = currentIdInfo.address    || '';
+        document.getElementById('editBirthDate').value  = currentIdInfo.birthDate  || '';
+        document.getElementById('editIssueDate').value  = currentIdInfo.issueDate  || '';
+        document.getElementById('editExpiryDate').value = currentIdInfo.expiryDate || '';
+        view.style.display = 'none';
+        edit.style.display = 'flex';
+      } else {
+        view.style.display = 'flex';
+        edit.style.display = 'none';
+      }
+    }
+
+    function saveOcrEdit() {
+      currentIdInfo = {
+        ...currentIdInfo,
+        citizenId:  document.getElementById('editCitizenId').value.trim(),
+        nameTh:     document.getElementById('editNameTh').value.trim(),
+        nameEn:     document.getElementById('editNameEn').value.trim(),
+        address:    document.getElementById('editAddress').value.trim(),
+        birthDate:  document.getElementById('editBirthDate').value.trim(),
+        issueDate:  document.getElementById('editIssueDate').value.trim(),
+        expiryDate: document.getElementById('editExpiryDate').value.trim(),
+        photo:      HARDCODED_IMAGES.front
+      };
+      renderViewMode();
+      toggleOcrEditMode();
+      setOcrStatus('บันทึกข้อมูลแล้ว');
     }
 
     function handleCardClick(event) {
@@ -1738,7 +1988,7 @@
 
     let currentSvcId = null;
     function fillSvcUser(modal) {
-      const saved = HARDCODED_ID_INFO || {};
+      const saved = currentIdInfo || {};
       const parts = (saved.nameTh || '').trim().split(/\s+/).filter(Boolean);
       const nameEl = modal.querySelector('[data-svc-name]');
       if (nameEl) {
